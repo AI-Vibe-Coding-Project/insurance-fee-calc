@@ -518,9 +518,10 @@ function renderTimelineTable(timeline) {
   tbody.innerHTML = timeline
     .map((row) => {
       const highlight = row.monthlyPreTax > 0 ? 'bg-blue-50/30 font-medium' : 'text-slate-500';
+      const stickyCellBg = row.monthlyPreTax > 0 ? 'bg-blue-50' : 'bg-white';
       return `
         <tr class="${highlight} hover:bg-slate-50 transition">
-          <td class="px-3 py-2.5 text-center font-semibold text-slate-700 whitespace-nowrap">${row.month}회차</td>
+          <td class="px-3 py-2.5 text-center font-semibold text-slate-700 whitespace-nowrap sticky left-0 z-10 ${stickyCellBg} border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">${row.month}회차</td>
           <td class="px-3 py-2.5 text-right whitespace-nowrap">${formatKRW(row.settle)}</td>
           <td class="px-3 py-2.5 text-right whitespace-nowrap">${formatKRW(row.perf)}</td>
           <td class="px-3 py-2.5 text-right whitespace-nowrap">${formatKRW(row.prop)}</td>
