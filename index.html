@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>2026 RC 수수료 및 환수 시뮬레이터</title>
+  <script src="lib/tailwind.js"></script>
+  <script src="lib/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Malgun Gothic"', '"맑은 고딕"', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#f0f4fa',
+              100: '#dce5f2',
+              200: '#b9cbe5',
+              300: '#8ba9d4',
+              400: '#5a82bf',
+              500: '#3562a6',
+              600: '#244b8a',
+              700: '#1c3b6e',
+              800: '#142b52',
+              900: '#0d1d38',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", "맑은 고딕", sans-serif;
+      background-color: #f4f7fb;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1c3b6e;
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1c3b6e;
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-slide {
+      animation: fadeSlideIn 0.35s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== 1. 로그인 화면 ==================== -->
+  <div id="auth-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy-900 via-navy-800 to-blue-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-white/10">
+      <div class="bg-navy-800 px-8 py-7 text-white text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-400/30 mb-3">
+          <svg class="w-6 h-6 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">2026 RC</h1>
+        <p class="text-blue-200 text-sm mt-1">수수료 및 회차별 환수 시뮬레이터</p>
+      </div>
+
+      <div class="p-8">
+        <form id="login-form" class="space-y-5">
+          <div>
+            <label for="login-id" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">아이디</label>
+            <input id="login-id" type="text" required placeholder="아이디를 입력하세요"
+              class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-navy-500 focus:border-navy-500 text-sm transition" />
+          </div>
+          <div>
+            <label for="login-pw" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">비밀번호</label>
+            <input id="login-pw" type="password" required placeholder="비밀번호를 입력하세요"
+              class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-navy-500 focus:border-navy-500 text-sm transition" />
+          </div>
+
+          <div id="login-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+          <button type="submit"
+            class="w-full py-3 px-4 bg-navy-700 hover:bg-navy-800 text-white font-semibold rounded-lg shadow-md hover:shadow-lg transition duration-150 text-sm">
+            로그인
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 계정 추가 모달 ==================== -->
+  <div id="register-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div class="px-6 py-4 bg-navy-800 text-white flex items-center justify-between">
+        <h3 class="font-bold text-base">신규 설계사 계정 추가</h3>
+        <button id="close-register-modal-btn" type="button" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="register-form" class="p-6 space-y-4">
+        <div>
+          <label for="reg-id" class="block text-xs font-semibold text-slate-600 mb-1">아이디</label>
+          <input id="reg-id" type="text" required placeholder="사용할 아이디"
+            class="w-full px-3.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-navy-500 text-sm" />
+        </div>
+        <div>
+          <label for="reg-pw" class="block text-xs font-semibold text-slate-600 mb-1">비밀번호</label>
+          <input id="reg-pw" type="password" required placeholder="비밀번호"
+            class="w-full px-3.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-navy-500 text-sm" />
+        </div>
+        <div>
+          <label for="reg-name" class="block text-xs font-semibold text-slate-600 mb-1">설계사 이름</label>
+          <input id="reg-name" type="text" required placeholder="예: 홍길동 설계사"
+            class="w-full px-3.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-navy-500 text-sm" />
+        </div>
+        <div id="register-msg" class="hidden text-xs rounded-lg px-3 py-2"></div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="cancel-register-btn"
+            class="flex-1 py-2.5 px-4 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50">
+            취소
+          </button>
+          <button type="submit"
+            class="flex-1 py-2.5 px-4 bg-navy-700 hover:bg-navy-800 text-white rounded-lg text-sm font-semibold">
+            등록하기
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 메인 대시보드 ==================== -->
+  <div id="dashboard-view" class="hidden flex-1 flex flex-col">
+    <!-- 상단 헤더 -->
+    <header class="bg-navy-900 text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-blue-500/20 border border-blue-400/30 flex items-center justify-center">
+            <svg class="w-5 h-5 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold leading-tight">2026 RC 수수료 시뮬레이터</h1>
+            <p class="text-[11px] text-blue-200 hidden sm:block">2026 수수료 규정집 기반 지급 타임라인 &amp; 중도 해지 환수 분석</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 sm:gap-4">
+          <div class="text-right">
+            <span class="text-xs text-blue-200 block sm:inline sm:mr-1">접속자:</span>
+            <span id="current-user-name" class="text-sm font-semibold text-white"></span>
+          </div>
+          <button id="logout-btn" type="button"
+            class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white border border-white/20 transition">
+            로그아웃
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 flex-1">
+      <!-- 입력 폼 섹션 -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <form id="calc-form" class="space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- A. 설계사 정보 입력 섹션 -->
+            <div class="bg-slate-50/70 rounded-xl p-4 sm:p-5 border border-slate-200/80 space-y-4">
+              <div class="flex items-center gap-2 border-b border-slate-200 pb-2.5">
+                <span class="w-6 h-6 rounded-full bg-navy-700 text-white text-xs font-bold flex items-center justify-center">A</span>
+                <h2 class="font-bold text-slate-800 text-sm sm:text-base">설계사 정보 입력</h2>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="agent-type" class="block text-xs font-semibold text-slate-600 mb-1.5">설계사 유형</label>
+                  <select id="agent-type"
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-navy-500">
+                    <option value="new_non_exp" selected>무경력 신인 RC (1~12차월)</option>
+                    <option value="new_exp">유경력 신인 RC (1~12차월)</option>
+                    <option value="existing">기존 RC (13차월 이상)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="agent-month" class="block text-xs font-semibold text-slate-600 mb-1.5">설계사 입사 차월</label>
+                  <select id="agent-month"
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-navy-500">
+                  </select>
+                </div>
+              </div>
+              <p id="agent-type-note" class="text-xs text-slate-500 bg-blue-50/70 border border-blue-100 rounded-lg px-3 py-2">
+                무경력 신인 RC 기준(정착지원비 240% + 성과 60% + 비례 선지급 220% + 13차월 활동지원비 425%)으로 계산됩니다.
+              </p>
+            </div>
+
+            <!-- B. 계약 정보 입력 섹션 -->
+            <div class="bg-slate-50/70 rounded-xl p-4 sm:p-5 border border-slate-200/80 space-y-4">
+              <div class="flex items-center gap-2 border-b border-slate-200 pb-2.5">
+                <span class="w-6 h-6 rounded-full bg-navy-700 text-white text-xs font-bold flex items-center justify-center">B</span>
+                <h2 class="font-bold text-slate-800 text-sm sm:text-base">계약 정보 입력</h2>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label for="monthly-premium" class="block text-xs font-semibold text-slate-600 mb-1.5">월납 보험료 (원)</label>
+                  <input id="monthly-premium" type="text" inputmode="numeric" value="100,000" required
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-right font-medium focus:outline-none focus:ring-2 focus:ring-navy-500" />
+                </div>
+
+                <div>
+                  <label for="bojang-point" class="block text-xs font-semibold text-slate-600 mb-1.5">보장신수정P / 수정포인트 (P)</label>
+                  <input id="bojang-point" type="text" inputmode="numeric" value="100,000" required
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-right font-medium focus:outline-none focus:ring-2 focus:ring-navy-500" />
+                </div>
+
+                <div>
+                  <label for="incentive-amount" class="block text-xs font-semibold text-slate-600 mb-1.5">지급받은 시책(시상금) (원)</label>
+                  <input id="incentive-amount" type="text" inputmode="numeric" value="0" required
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-right font-medium focus:outline-none focus:ring-2 focus:ring-navy-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit"
+              class="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-navy-700 to-blue-600 hover:from-navy-800 hover:to-blue-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition duration-150 text-sm sm:text-base flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              수수료 계산하기
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 빈 화면 (Empty State) 안내 카드 -->
+      <section id="empty-state" class="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-slide">
+        <!-- 1. 시뮬레이터 활용 3단계 가이드 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-sm">1</span>
+            <h3 class="font-bold text-slate-900 text-base">시뮬레이터 활용 3단계 가이드</h3>
+          </div>
+          <div class="space-y-3 pt-1">
+            <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="px-2 py-0.5 rounded bg-navy-700 text-white text-[11px] font-bold shrink-0 mt-0.5">Step 1</span>
+              <p class="text-xs sm:text-sm text-slate-600">본인의 <strong class="text-slate-800">신인/기존 RC 유형 및 입사 차월</strong>을 선택하세요.</p>
+            </div>
+            <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="px-2 py-0.5 rounded bg-navy-700 text-white text-[11px] font-bold shrink-0 mt-0.5">Step 2</span>
+              <p class="text-xs sm:text-sm text-slate-600">체결할 계약의 <strong class="text-slate-800">월납 보험료, 보장신수정P, 시책</strong>을 입력하세요.</p>
+            </div>
+            <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-bold shrink-0 mt-0.5">Step 3</span>
+              <p class="text-xs sm:text-sm text-slate-600"><strong class="text-slate-800">[수수료 계산하기]</strong> 클릭 후 회차별 수수료 및 중도 해지 환수금을 확인하세요.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 2026 신인 RC 핵심 체크포인트 -->
+        <div class="bg-gradient-to-br from-navy-800 to-navy-900 rounded-2xl shadow-sm p-6 text-white space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center font-bold text-sm">!</span>
+            <h3 class="font-bold text-white text-base">2026 신인 RC 핵심 체크포인트</h3>
+          </div>
+          <ul class="space-y-3 pt-1 text-xs sm:text-sm text-blue-100">
+            <li class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10">
+              <span class="text-blue-300 font-bold">&bull;</span>
+              <span><strong class="text-white">가동 조건:</strong> 보장신 3만P 또는 자동차 50만 원 이상</span>
+            </li>
+            <li class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10">
+              <span class="text-blue-300 font-bold">&bull;</span>
+              <span><strong class="text-white">성과수수료(240%+60%) 환수 종료:</strong> 16개월 차부터 환수율 0%</span>
+            </li>
+            <li class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10">
+              <span class="text-blue-300 font-bold">&bull;</span>
+              <span><strong class="text-white">2년차 활동지원비:</strong> 13회차 정상 유지 시 최대 425% 지급</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 결과 영역 -->
+      <div id="results-container" class="hidden space-y-6">
+        <!-- B. 중도 해지 시뮬레이터 (핵심 인터랙티브 기능) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">핵심 시뮬레이터</span>
+                <h2 class="text-lg font-bold text-slate-900">중도 해지(실효) 회차별 환수 시뮬레이션</h2>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">슬라이더 또는 드롭다운으로 고객 해지 발생 회차를 선택하면 환수금과 실수령액이 실시간으로 계산됩니다.</p>
+            </div>
+
+            <!-- 고객 납입 보험료 대비 비교 체크박스 -->
+            <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition select-none">
+              <input id="self-pay-checkbox" type="checkbox" class="w-4 h-4 text-navy-700 rounded border-slate-300 focus:ring-navy-500" />
+              <span class="text-xs sm:text-sm font-semibold text-slate-700">고객 납입 보험료 대비 비교</span>
+            </label>
+          </div>
+
+          <!-- 슬라이더 & 셀렉트박스 컨트롤 -->
+          <div class="bg-navy-50/70 border border-navy-100 rounded-xl p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <label for="cancel-month-slider" class="text-sm font-bold text-navy-900">
+                고객 해지 발생 회차:
+                <span id="cancel-month-badge" class="ml-1.5 inline-block px-2.5 py-0.5 rounded-md bg-navy-700 text-white text-sm font-bold">2회차</span>
+              </label>
+              <select id="cancel-month-select"
+                class="px-3 py-1.5 rounded-lg border border-navy-200 bg-white text-sm font-semibold text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-500">
+              </select>
+            </div>
+            <input id="cancel-month-slider" type="range" min="2" max="25" value="2"
+              class="w-full h-2.5 bg-navy-200 rounded-lg appearance-none cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-500 mt-1.5 font-medium">
+              <span>2회차</span>
+              <span>8회차</span>
+              <span>13회차</span>
+              <span>19회차</span>
+              <span>25회차 이상 (환수 0%)</span>
+            </div>
+          </div>
+
+          <!-- 요약 카드 4개 (+ 대납 시 BEP 카드) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- 1. 누적 지급 총액 (A) -->
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">해지 전 누적 지급 총액 (A)</p>
+              <p id="card-total-paid" class="text-xl sm:text-2xl font-extrabold text-navy-800 mt-1.5">0원</p>
+              <p id="card-total-paid-sub" class="text-[11px] text-slate-400 mt-1">세전 기준</p>
+            </div>
+
+            <!-- 2. 총 환수 청구액 (B) -->
+            <div class="rounded-xl border border-red-200 bg-red-50/40 p-4 shadow-sm">
+              <p class="text-xs font-semibold text-red-700">총 환수 청구액 (B)</p>
+              <p id="card-total-clawback" class="text-xl sm:text-2xl font-extrabold text-red-600 mt-1.5">0원</p>
+              <div id="card-clawback-detail" class="mt-2 pt-2 border-t border-red-200/70 space-y-1 text-[11px] text-slate-600">
+                <div class="flex justify-between"><span>성과환수:</span><span id="cb-perf" class="font-semibold">0원</span></div>
+                <div class="flex justify-between"><span>비례선지급환수:</span><span id="cb-prop" class="font-semibold">0원</span></div>
+                <div class="flex justify-between"><span>2년차지원비환수:</span><span id="cb-year2" class="font-semibold">0원</span></div>
+                <div class="flex justify-between"><span>시책환수:</span><span id="cb-inc" class="font-semibold">0원</span></div>
+              </div>
+            </div>
+
+            <!-- 3. 환수 후 세전 순수익 (A - B) -->
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">환수 후 세전 순수익 (A - B)</p>
+              <p id="card-net-pretax" class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1.5">0원</p>
+              <p class="text-[11px] text-slate-400 mt-1">3.3% 사업소득세 공제 전</p>
+            </div>
+
+            <!-- 4. 3.3% 세금 반영 후 최종 통장 잔여 실수령액 -->
+            <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-4 shadow-sm">
+              <p class="text-xs font-semibold text-navy-700">최종 통장 잔여 실수령액</p>
+              <p id="card-net-aftertax" class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-1.5">0원</p>
+              <p class="text-[11px] text-slate-500 mt-1">3.3% 원천징수 반영 후</p>
+            </div>
+          </div>
+
+          <!-- 고객 납입 보험료 대비 환수 청구액 비교 -->
+          <div id="self-pay-panel" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-semibold text-slate-600">고객 납입 보험료 대비 환수 청구액 비교</p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                고객 누적 납입 보험료: <span id="self-pay-cost" class="font-bold text-slate-700">0원</span>
+                (월납 <span id="self-pay-monthly">0원</span> &times; <span id="self-pay-months">0</span>회차)
+              </p>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="text-right">
+                <p class="text-[11px] text-slate-500">납입 보험료 대비 잔여 순수익</p>
+                <p id="self-pay-net" class="text-lg font-extrabold">0원</p>
+              </div>
+              <span id="self-pay-badge" class="px-3 py-1.5 rounded-full text-xs font-bold"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- A. 월별 수수료 지급 타임라인 (1 ~ 24개월) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">월별 수수료 지급 타임라인 (1 ~ 24개월)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                24개월 누적 세전: <span id="summary-24m-pretax" class="font-semibold text-navy-700">0원</span> |
+                세후(3.3% 공제): <span id="summary-24m-aftertax" class="font-semibold text-blue-700">0원</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- 바 차트 -->
+          <div class="h-72 sm:h-80 w-full">
+            <canvas id="commission-chart"></canvas>
+          </div>
+
+          <!-- 테이블 -->
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-navy-800 text-white">
+                <tr>
+                  <th class="px-3 py-3 text-center font-semibold whitespace-nowrap">회차(월)</th>
+                  <th class="px-3 py-3 text-right font-semibold whitespace-nowrap">정착지원비</th>
+                  <th class="px-3 py-3 text-right font-semibold whitespace-nowrap">성과수수료</th>
+                  <th class="px-3 py-3 text-right font-semibold whitespace-nowrap">비례수수료</th>
+                  <th class="px-3 py-3 text-right font-semibold whitespace-nowrap">2년차지원비</th>
+                  <th class="px-3 py-3 text-right font-semibold whitespace-nowrap">시책금</th>
+                  <th class="px-3 py-3 text-right font-semibold whitespace-nowrap bg-navy-900">당월지급계 (세전 / 세후)</th>
+                  <th class="px-3 py-3 text-right font-semibold whitespace-nowrap bg-navy-900">누적지급계 (세전 / 세후)</th>
+                </tr>
+              </thead>
+              <tbody id="timeline-tbody" class="divide-y divide-slate-200 bg-white">
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
+      2026 RC 수수료 및 회차별 환수 시뮬레이터 &middot; 규정집 기반 모의 계산 결과이며 실제 지급액과 차이가 있을 수 있습니다.
+    </footer>
+  </div>
+
+  <script src="app.js?v=1.0.0"></script>
+</body>
+</html>
