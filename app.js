@@ -56,6 +56,24 @@ function bindNumericCommaInputs() {
     const input = document.getElementById(id);
     if (!input) return;
 
+    let justFocused = false;
+
+    input.addEventListener('focus', (e) => {
+      justFocused = true;
+      const el = e.target;
+      el.select();
+      if (el.setSelectionRange) {
+        el.setSelectionRange(0, el.value.length);
+      }
+    });
+
+    input.addEventListener('mouseup', (e) => {
+      if (justFocused) {
+        e.preventDefault();
+        justFocused = false;
+      }
+    });
+
     input.addEventListener('input', (e) => {
       const el = e.target;
       const cursorPos = el.selectionStart ?? el.value.length;
