@@ -8,6 +8,45 @@ let commissionChart = null;
 let latestSimulation = null;
 
 const TAX_RATE = 0.033; // 3.3% 프리랜서 사업소득세
+const GOOGLE_SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzVPhW2WRrsjYVIT_T19iC9BCjxplf_djUc7F-z7c1KmzzFX9el5N_UUtfoMnouoWAjbQ/exec';
+
+async function logAccessToGoogleSheet(eventType, userId = '') {
+  try {
+    let ipInfo = { ip: '', city: '', region: '', country: '' };
+    try {
+      const res = await fetch('https://ipwho.is/');
+      if (res.ok) {
+        const data = await res.json();
+        ipInfo = {
+          ip: data.ip || '',
+          city: data.city || '',
+          region: data.region || '',
+          country: data.country || '',
+        };
+      }
+    } catch (_) {
+      // 사내망 등에서 외부 IP 조회 차단 시 빈 값으로 로깅 진행
+    }
+
+    await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventType,
+        userId,
+        ip: ipInfo.ip,
+        city: ipInfo.city,
+        region: ipInfo.region,
+        country: ipInfo.country,
+        userAgent: navigator.userAgent,
+        timestamp: new Date().toISOString(),
+      }),
+    });
+  } catch (_) {
+    // 로깅 실패가 앱 동작에 영향을 주지 않도록 무시
+  }
+}
 
 // ==================== 2. 환수율 테이블 (규정집 기준) ====================
 // 1. 성과수수료 환수율 (정착지원비 240% + 성과 60% 대상)
@@ -107,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindNumericCommaInputs();
   bindAuthEvents();
   bindCalculatorEvents();
+  logAccessToGoogleSheet('page_load');
 });
 
 function initSelectOptions() {
@@ -170,6 +210,7 @@ function bindAuthEvents() {
 
     loginError.classList.add('hidden');
     currentUser = found;
+    logAccessToGoogleSheet('login_success', found.id);
     document.getElementById('current-user-name').textContent = found.name;
     document.getElementById('auth-view').classList.add('hidden');
     document.getElementById('dashboard-view').classList.remove('hidden');
